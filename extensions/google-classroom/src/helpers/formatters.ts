@@ -24,6 +24,7 @@ export const TYPE_INFO: Record<StreamItemType, { title: string; plural: string; 
 export const STATUS_INFO: Record<Status, { title: string; color: Color; icon: Icon }> = {
   assigned: { title: "Assigned", color: Color.Blue, icon: Icon.Circle },
   missing: { title: "Missing", color: Color.Red, icon: Icon.ExclamationMark },
+  pastDue: { title: "Past Due", color: Color.Red, icon: Icon.ExclamationMark },
   turnedIn: { title: "Turned In", color: Color.Green, icon: Icon.CheckCircle },
   returned: { title: "Returned", color: Color.Purple, icon: Icon.CheckRosette },
 };

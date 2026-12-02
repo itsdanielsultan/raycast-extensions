@@ -26,7 +26,13 @@ export function normalizeSettings(value?: Partial<Settings>): Settings {
     searchTeachers: value?.searchTeachers ?? false,
   };
 }
-export function assignmentSections(data: Assignment[], filter: AssignmentFilter, settings: Settings, now = Date.now()) {
+export function assignmentSections(
+  data: Assignment[],
+  filter: AssignmentFilter,
+  settings: Settings,
+  now = Date.now(),
+  teacher = false,
+) {
   const items = data.filter((item) => matchesFilter(item, filter, now));
   // An ungrouped list has one predictable global ordering: most recently updated first.
   if (filter === "all" && !settings.groupAssignments) {
@@ -42,7 +48,7 @@ export function assignmentSections(data: Assignment[], filter: AssignmentFilter,
   return settings.groupOrder
     .map((group) => ({
       key: group,
-      title: GROUP_TITLES[group],
+      title: teacher && group === "missing" ? "Past Due" : GROUP_TITLES[group],
       items: items
         .filter((item) => getAssignmentGroup(item, now) === group)
         .sort(

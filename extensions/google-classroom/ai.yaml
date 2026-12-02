@@ -1,6 +1,7 @@
 instructions: |
   Due dates are ISO 8601 timestamps in UTC, convert them to the user's time zone before answering.
-  An assignment's `status` is one of `assigned`, `missing`, `turnedIn` or `returned`.
+  An assignment's `status` is one of `assigned`, `missing`, `pastDue`, `turnedIn` or `returned`.
+  Teacher mode reports `pastDue` for coursework past its deadline without reading student submissions.
   `attachments` are the files of the post, `submission.attachments` the files the user turned in. To download the latter, call `download-attachments` with `submission: true`.
   When the user refers to a course by name, call `get-courses` first to find its ID.
   When a tool returns a non-empty `failedToLoad`, its result is incomplete: tell the user what couldn't be loaded rather than answering as if nothing was there.

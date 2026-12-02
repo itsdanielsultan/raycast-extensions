@@ -3,7 +3,7 @@ import { markDataReady } from "../helpers/profiling";
 import { useCachedPromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { Issue } from "../api/classroom";
-import { getAccountEmail } from "../api/googleAuth";
+import { getAccountCacheKey } from "../api/googleAuth";
 import { LoadOptions } from "../api/listClient";
 
 // Shows what was loaded last time right away and brings it up to date in the background, so that opening
@@ -33,7 +33,7 @@ export function useClassroomQuery<T>(
       }
       return { data, issues: options.issues };
     },
-    [key, getAccountEmail(), ...dependencies],
+    [key, getAccountCacheKey(), ...dependencies],
     { execute, keepPreviousData: true },
   );
 

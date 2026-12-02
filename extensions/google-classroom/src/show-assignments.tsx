@@ -3,6 +3,7 @@ import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { AssignmentFilter, getAssignments } from "./api/classroom";
+import { isTeacher } from "./api/googleAuth";
 import CourseStream from "./components/CourseStream";
 import IssuesSection from "./components/IssuesSection";
 import StreamListItem from "./components/StreamListItem";
@@ -19,7 +20,7 @@ import { assignmentSections } from "./settings/model";
 import { SettingsAction } from "./components/SettingsAction";
 
 const FILTERS: { value: AssignmentFilter; title: string; icon: Icon }[] = [
-  { value: "missing", title: "Missing", icon: Icon.ExclamationMark },
+  { value: "missing", title: isTeacher ? "Past Due" : "Missing", icon: Icon.ExclamationMark },
   { value: "dueSoon", title: "Due Soon", icon: Icon.Alarm },
   { value: "due", title: "Due", icon: Icon.Calendar },
   { value: "noDueDate", title: "No Due Date", icon: Icon.CircleDisabled },
@@ -57,7 +58,7 @@ function Command() {
   // A course disappears the moment it's hidden, without waiting for the list to reload
   const data = loaded?.filter((assignment) => !hiddenIds?.includes(assignment.courseId));
   useRenderReport("assignments", data);
-  const sections = assignmentSections(data ?? [], filter, settings, now);
+  const sections = assignmentSections(data ?? [], filter, settings, now, isTeacher);
   const everythingHidden = !!hiddenIds?.length && !!loaded && !data?.length && issues.length === 0;
   const isSearching = !!searchText.trim();
   const extraActions = (

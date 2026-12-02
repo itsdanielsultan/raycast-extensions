@@ -22,18 +22,19 @@ async function compile(entry, plugins = []) {
   return require(file);
 }
 const { createListClient } = await compile("src/api/listClient.ts");
-const MOCK = {
+const mock = (isTeacher = false) => ({
   name: "mock",
   setup(b) {
     b.onResolve({ filter: /^@raycast\/api$|^\.\/googleAuth$/ }, (a) => ({ path: a.path, namespace: "mock" }));
     b.onLoad({ filter: /.*/, namespace: "mock" }, (a) => ({
       contents:
         a.path === "./googleAuth"
-          ? 'export const getOAuthToken=()=>"account";export const getAccountEmail=()=>"me";'
+          ? `export const getOAuthToken=()=>"account";export const getAccountCacheKey=()=>"me";export const isTeacher=${isTeacher};`
           : "export const environment={isDevelopment:false}; export class Cache {m=new Map();get(k){return this.m.get(k)}set(k,v){this.m.set(k,v)}remove(k){this.m.delete(k)}}",
     }));
   },
-};
+});
+const MOCK = mock();
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 function fixture(request) {
   const entries = new Map();
@@ -220,7 +221,7 @@ test("API preserves submissions, attachments, topics, and reuses coursework when
           b.onLoad({ filter: /.*/, namespace: "mock" }, (a) => ({
             contents:
               a.path === "./googleAuth"
-                ? 'export const getOAuthToken=()=>"account";export const getAccountEmail=()=>"me";'
+                ? 'export const getOAuthToken=()=>"account";export const getAccountCacheKey=()=>"me";export const isTeacher=false;'
                 : "export const environment={isDevelopment:false}; export class Cache {m=new Map();get(k){return this.m.get(k)}set(k,v){this.m.set(k,v)}remove(k){this.m.delete(k)}}",
           }));
         },
@@ -295,6 +296,38 @@ test("a refresh is not answered by a request that started before it", async () =
   assert.equal(calls, 2);
 });
 
+test("teacher mode requests taught courses without fetching students’ submissions", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const request = new URL(url);
+    if (request.pathname.endsWith("/courses")) {
+      assert.equal(request.searchParams.get("teacherId"), "me");
+      return json({ courses: [{ id: "c", name: "Teacher Course", courseState: "ACTIVE" }] });
+    }
+    assert.match(request.pathname, /\/courses\/c\/courseWork$/);
+    return json({
+      courseWork: [
+        {
+          id: "assignment",
+          courseId: "c",
+          title: "Review Questions",
+          workType: "ASSIGNMENT",
+          dueDate: { year: 2026, month: 9, day: 1 },
+        },
+      ],
+    });
+  };
+  try {
+    const api = await compile("src/api/classroom.ts", [mock(true)]);
+    const assignments = await api.getAssignments();
+    assert.equal(assignments.length, 1);
+    assert.equal(assignments[0].submission, undefined);
+    assert.equal(api.getStatus(assignments[0], Date.parse("2026-09-02")), "pastDue");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test("a failing course or kind of post is reported, never shown as empty", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async (url) => {
@@ -348,7 +381,7 @@ test("group settings allow any permutation, normalize duplicates, and flatten in
         b.onLoad({ filter: /.*/, namespace: "mock" }, (a) => ({
           contents:
             a.path === "./googleAuth"
-              ? 'export const getOAuthToken=()=>"account";export const getAccountEmail=()=>"me";'
+              ? 'export const getOAuthToken=()=>"account";export const getAccountCacheKey=()=>"me";export const isTeacher=false;'
               : "export const environment={isDevelopment:false}; export class Cache {get(){}set(){}remove(){}}",
         }));
       },

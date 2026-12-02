@@ -57,9 +57,9 @@ export default function StreamListItem({
   if (isCourseWork) {
     const { title, color, icon } = STATUS_INFO[status];
     if (!isShowingDetail) accessories.push({ tag: { value: getStatusTitle(item), color } });
-    if (dueDate && (status === "assigned" || status === "missing")) {
+    if (dueDate && (status === "assigned" || status === "missing" || status === "pastDue")) {
       accessories.push({
-        text: { value: formatRelative(dueDate), color: status === "missing" ? Color.Red : undefined },
+        text: { value: formatRelative(dueDate), color: status === "assigned" ? undefined : Color.Red },
         tooltip: `Due ${formatDateTime(dueDate)}`,
       });
     } else if (isShowingDetail && status !== "assigned") {

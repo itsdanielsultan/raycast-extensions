@@ -23,6 +23,24 @@
       "placeholder": "1234-abc.apps.googleusercontent.com"
     },
     {
+      "name": "classroomRole",
+      "type": "dropdown",
+      "required": false,
+      "title": "Classroom Role",
+      "description": "Use Student for your own work or Teacher for the courses you teach.",
+      "default": "student",
+      "data": [
+        {
+          "title": "Student",
+          "value": "student"
+        },
+        {
+          "title": "Teacher",
+          "value": "teacher"
+        }
+      ]
+    },
+    {
       "name": "groupAssignments",
       "title": "All Assignments",
       "type": "checkbox",
@@ -205,6 +223,21 @@
       "subtitle": "Google Classroom",
       "description": "See your assignments across all courses, filtered by missing, due soon, no due date and more",
       "mode": "view"
+    },
+    {
+      "name": "connect",
+      "title": "Connect Account",
+      "subtitle": "Google Classroom",
+      "description": "Sign in with the selected Classroom role and verify access to your active courses.",
+      "mode": "no-view"
+    },
+    {
+      "name": "due-soon",
+      "title": "Classroom Due Soon",
+      "subtitle": "Google Classroom",
+      "description": "See overdue coursework and upcoming deadlines in the macOS menu bar.",
+      "mode": "menu-bar",
+      "disabledByDefault": true
     }
   ],
   "tools": [

@@ -1,5 +1,5 @@
 import { Cache, environment } from "@raycast/api";
-import { getAccountEmail, getOAuthToken } from "./googleAuth";
+import { getAccountCacheKey, getOAuthToken, isTeacher } from "./googleAuth";
 import { ClassroomError, createListClient, LoadOptions } from "./listClient";
 
 const list = createListClient({
@@ -76,14 +76,16 @@ export type StreamItem = {
   maxPoints?: number;
   choices?: string[];
   submission?: Submission;
+  teacherCoursework?: boolean;
 };
 
-export type Status = "assigned" | "missing" | "turnedIn" | "returned";
+export type Status = "assigned" | "missing" | "pastDue" | "turnedIn" | "returned";
 
 export function getStatus(item: StreamItem, now = Date.now()): Status {
   if (item.submission?.state === "TURNED_IN") return "turnedIn";
   if (item.submission?.state === "RETURNED") return "returned";
-  return item.dueDate && new Date(item.dueDate).getTime() < now ? "missing" : "assigned";
+  if (item.dueDate && new Date(item.dueDate).getTime() < now) return item.teacherCoursework ? "pastDue" : "missing";
+  return "assigned";
 }
 
 // A part of the data that couldn't be loaded, reported next to everything that could
@@ -167,6 +169,7 @@ export async function getCourses(
     "courses",
     {
       courseStates: options.activeOnly ? ["ACTIVE"] : ["ACTIVE", "ARCHIVED"],
+      ...(isTeacher ? { teacherId: "me" } : {}),
       pageSize: "100",
       fields: fields("courses", COURSE_FIELDS),
     },
@@ -291,13 +294,21 @@ function toStreamItem(post: RawPost, type: StreamItemType, submission?: RawSubmi
 // Assignments and questions of a course, along with the user's submission for each.
 // Fails as a whole: work shown without its submission would wrongly read as not turned in.
 export async function getCourseWork(courseId: string, options: LoadOptions = {}): Promise<StreamItem[]> {
+  const courseWorkRequest = list<RawPost>(
+    `courses/${courseId}/courseWork`,
+    "courseWork",
+    { pageSize: "100", fields: fields("courseWork", WORK_FIELDS) },
+    options,
+  );
+  if (isTeacher) {
+    return (await courseWorkRequest).map((work) => ({
+      ...toStreamItem(work, work.workType === "ASSIGNMENT" ? "assignment" : "question"),
+      teacherCoursework: true,
+    }));
+  }
+
   const [courseWork, submissions] = await Promise.all([
-    list<RawPost>(
-      `courses/${courseId}/courseWork`,
-      "courseWork",
-      { pageSize: "100", fields: fields("courseWork", WORK_FIELDS) },
-      options,
-    ),
+    courseWorkRequest,
     // `-` fetches the submissions of all the course work at once
     list<RawSubmission>(
       `courses/${courseId}/courseWork/-/studentSubmissions`,
@@ -365,7 +376,7 @@ const knownCourses = new Cache({ namespace: "classroom-known-courses" });
 
 function getKnownCourseIds(): string[] {
   try {
-    const ids: unknown = JSON.parse(knownCourses.get(getAccountEmail() ?? "") ?? "[]");
+    const ids: unknown = JSON.parse(knownCourses.get(getAccountCacheKey()) ?? "[]");
     return Array.isArray(ids) ? ids : [];
   } catch {
     return [];
@@ -390,7 +401,7 @@ export async function getAssignments(options: Options & { hiddenCourseIds?: stri
     (course) => course.courseState === "ACTIVE" && !hidden.has(course.id),
   );
   try {
-    knownCourses.set(getAccountEmail() ?? "", JSON.stringify(courses.map((course) => course.id)));
+    knownCourses.set(getAccountCacheKey(), JSON.stringify(courses.map((course) => course.id)));
   } catch {
     /* only costs the head start */
   }
@@ -416,7 +427,7 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 export function getAssignmentGroup(item: StreamItem, now = Date.now()): AssignmentGroup {
   const status = getStatus(item, now);
-  if (status === "missing") return "missing";
+  if (status === "missing" || status === "pastDue") return "missing";
   if (status !== "assigned") return "done";
   if (!item.dueDate) return "noDueDate";
   return new Date(item.dueDate).getTime() - now <= WEEK ? "dueSoon" : "dueLater";
