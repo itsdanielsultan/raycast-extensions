@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "google-classroom",
   "title": "Google Classroom",
-  "description": "Browse courses and assignments with your Google Classroom account and Google Cloud OAuth client",
+  "description": "Browse courses and assignments with your Google Classroom account and Google Cloud OAuth client.",
   "icon": "google-classroom.png",
   "author": "anupchavan",
   "platforms": [

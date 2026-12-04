@@ -66,11 +66,19 @@ export default function DueSoon() {
       title={count ? String(count) : undefined}
       tooltip="Classroom Due Soon"
     >
-      {!isLoading && !data && (
+      {!isLoading && error && (
         <MenuBarExtra.Item
-          title={error ? "Could Not Load Coursework" : "Connect Google Classroom…"}
-          icon={error ? Icon.Warning : Icon.Person}
-          onAction={error ? revalidate : () => openClassroomCommand("connect")}
+          title="Could Not Load Coursework"
+          subtitle={error.message}
+          icon={Icon.Warning}
+          onAction={revalidate}
+        />
+      )}
+      {!isLoading && (!data || error) && (
+        <MenuBarExtra.Item
+          title="Connect Google Classroom…"
+          icon={Icon.Person}
+          onAction={() => openClassroomCommand("connect")}
         />
       )}
       {incomplete && (
@@ -86,7 +94,7 @@ export default function DueSoon() {
           {data.upcoming.slice(0, 15).map(assignmentItem)}
         </MenuBarExtra.Section>
       )}
-      {data && !count && !incomplete && <MenuBarExtra.Item title="All Caught Up" icon={Icon.CheckCircle} />}
+      {data && !count && !incomplete && !error && <MenuBarExtra.Item title="All Caught Up" icon={Icon.CheckCircle} />}
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
           title="Show Assignments…"

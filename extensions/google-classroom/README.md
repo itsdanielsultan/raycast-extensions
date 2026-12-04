@@ -19,7 +19,7 @@ The extension only requests read-only access. School accounts may need their adm
 - **Show Courses:** your active and archived courses. Open one to see its announcements, assignments, questions and materials.
 - **Show Assignments:** assignments across your active courses, grouped by status: Missing, Due Soon, Due Later, No Due Date and Done.
 - **Connect Account:** signs in for the selected Classroom role and checks that your active courses are accessible.
-- **Classroom Due Soon** (macOS): optional menu-bar command showing overdue work and deadlines within seven days. Enable it in Extensions settings. It opens assignments from the menu and respects the courses you hide from Show Assignments.
+- **Classroom Due Soon** (macOS): optional menu-bar command showing overdue work and deadlines within seven days. Enable it in Extensions settings. It opens assignments from the menu and respects the courses you hide from Show Assignments. Use **Connect Google Classroom** in the menu when your session needs to be renewed.
 
 On any post you can download its attachments or the files you submitted, open them in the browser, copy its details, or send it with its attachments to Raycast AI Chat. The same data is available to Raycast AI through `@google-classroom`.
 
