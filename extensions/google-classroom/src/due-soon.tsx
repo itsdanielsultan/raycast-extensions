@@ -31,6 +31,14 @@ async function openAssignment(url: string) {
   }
 }
 
+async function openClassroomCommand(name: "connect" | "show-assignments") {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Could Not Open Classroom Command" });
+  }
+}
+
 function assignmentItem(item: Assignment) {
   return (
     <MenuBarExtra.Item
@@ -62,7 +70,7 @@ export default function DueSoon() {
         <MenuBarExtra.Item
           title={error ? "Could Not Load Coursework" : "Connect Google Classroom…"}
           icon={error ? Icon.Warning : Icon.Person}
-          onAction={error ? revalidate : () => launchCommand({ name: "connect", type: LaunchType.UserInitiated })}
+          onAction={error ? revalidate : () => openClassroomCommand("connect")}
         />
       )}
       {incomplete && (
@@ -83,7 +91,7 @@ export default function DueSoon() {
         <MenuBarExtra.Item
           title="Show Assignments…"
           icon={Icon.List}
-          onAction={() => launchCommand({ name: "show-assignments", type: LaunchType.UserInitiated })}
+          onAction={() => openClassroomCommand("show-assignments")}
         />
       </MenuBarExtra.Section>
     </MenuBarExtra>

@@ -22,6 +22,57 @@ async function compile(entry, plugins = []) {
   return require(file);
 }
 const { createListClient } = await compile("src/api/listClient.ts");
+
+test("expired Classroom sessions reconnect only from an interactive command", async () => {
+  const { getOAuthToken, google } = await compile("src/api/googleAuth.ts", [
+    {
+      name: "mock-google-auth",
+      setup(builder) {
+        builder.onResolve({ filter: /^@raycast\/(api|utils)$/ }, ({ path }) => ({ path, namespace: "mock" }));
+        builder.onLoad({ filter: /.*/, namespace: "mock" }, ({ path }) => ({
+          contents:
+            path === "@raycast/api"
+              ? 'export const environment = { commandMode: "menu-bar" }; export const LocalStorage = {}; export const getPreferenceValues = () => ({ clientId: "test", classroomRole: "teacher" });'
+              : 'import { environment } from "@raycast/api"; export const OAuthService = { google: (options) => ({ ...options, testEnvironment: environment }) };',
+        }));
+      },
+    },
+  ]);
+  let removed = 0;
+  let authorized = 0;
+  let tokens = { accessToken: "expired", isExpired: () => true };
+  google.client = {
+    getTokens: async () => tokens,
+    removeTokens: async () => {
+      removed++;
+      tokens = undefined;
+    },
+  };
+  google.authorize = async () => {
+    authorized++;
+    return "connected";
+  };
+  assert.match(google.scope, /^openid email /);
+  assert.match(google.scope, /classroom\.coursework\.students\.readonly/);
+  assert.equal(google.providerId, "google-classroom-teacher");
+  assert.equal(google.extraParameters.access_type, "offline");
+  await assert.rejects(getOAuthToken(), /Connect Account/);
+  assert.equal(removed, 0);
+  assert.equal(authorized, 0);
+  tokens = { accessToken: "valid", isExpired: () => false };
+  assert.equal(await getOAuthToken(), "valid");
+  assert.equal(authorized, 0);
+  google.testEnvironment.commandMode = "no-view";
+  tokens = { accessToken: "expired", isExpired: () => true };
+  assert.deepEqual(await Promise.all([getOAuthToken(), getOAuthToken()]), ["connected", "connected"]);
+  assert.equal(removed, 1);
+  assert.equal(authorized, 1);
+  tokens = { accessToken: "expired", refreshToken: "refresh", isExpired: () => true };
+  assert.equal(await getOAuthToken(), "connected");
+  assert.equal(removed, 1);
+  assert.equal(authorized, 2);
+});
+
 const mock = (isTeacher = false) => ({
   name: "mock",
   setup(b) {

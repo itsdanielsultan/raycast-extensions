@@ -14,7 +14,6 @@ function decodeJWT(token: string): { email?: string } {
 }
 
 const SCOPES = [
-  "userinfo.email",
   "classroom.courses.readonly",
   "classroom.rosters.readonly",
   "classroom.profile.emails",
@@ -34,7 +33,8 @@ export const google = OAuthService.google({
   providerId: isTeacher ? "google-classroom-teacher" : undefined,
   authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
   tokenUrl: "https://oauth2.googleapis.com/token",
-  scope: SCOPES.map((scope) => `https://www.googleapis.com/auth/${scope}`).join(" "),
+  scope: ["openid", "email", ...SCOPES.map((scope) => `https://www.googleapis.com/auth/${scope}`)].join(" "),
+  extraParameters: { access_type: "offline" },
   async onAuthorize({ idToken }) {
     // Google only sends the ID token when signing in, not when it refreshes the access token. Without
     // remembering the address, the account would become unknown an hour after signing in.
@@ -53,11 +53,16 @@ export function getOAuthToken(): Promise<string> {
 }
 
 async function readOAuthToken(): Promise<string> {
-  if (environment.commandMode !== "menu-bar") return google.authorize();
-
-  // The menu bar never launches interactive authorization, even if the
-  // access token expires between opening it and reading coursework.
   const tokens = await google.client.getTokens();
+  if (environment.commandMode !== "menu-bar") {
+    // OAuthService returns an expired access token unchanged if it has no refresh token.
+    if (tokens?.accessToken && tokens.isExpired() && !tokens.refreshToken) {
+      await google.client.removeTokens();
+    }
+    return google.authorize();
+  }
+
+  // A passive menu-bar refresh leaves interactive authorization to Connect Account.
   if (!tokens?.accessToken || tokens.isExpired()) {
     throw new Error("Run Connect Account to renew access to Google Classroom.");
   }
