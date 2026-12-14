@@ -1,78 +1,38 @@
-import { getPreferenceValues, Tool } from "@raycast/api";
-import { buildCraftApiUrl } from "../lib/aiTools";
-
+import { Action, Tool } from "@raycast/api";
+import { connect } from "../core/spaces";
 type Input = {
   /** HTTP method. */
   method: "GET" | "POST" | "PUT" | "DELETE";
-  /** Endpoint path starting with "/", e.g. "/blocks" or "/documents/search". */
+  /** Relative resource path such as /blocks, /tasks or /folders. No host or query. */
   path: string;
-  /** Optional query string without "?", e.g. "id=abc123&maxDepth=1" or "date=today". */
+  /** URL-encoded parameters such as id=BLOCK_ID. */
   query?: string;
-  /** Optional JSON request body as a string. */
+  /** Request data encoded as a JSON string. */
   body?: string;
+  /** Craft Space ID. Defaults to the active Space. */
+  spaceId?: string;
 };
-
-export const confirmation: Tool.Confirmation<Input> = async (input) => {
-  if (input.method === "GET") {
-    return undefined;
-  }
-
-  return {
-    message: `${input.method} ${input.path} in Craft?`,
-    info: [
-      { name: "Query", value: input.query },
-      { name: "Body", value: input.body },
-    ],
-  };
-};
-
-/**
- * Call the Craft API (same API the Craft MCP uses). Document ID = root block ID. Markdown supports Craft extensions.
- *
- * Blocks:
- * - GET /blocks?id=<blockId>|date=today|YYYY-MM-DD [&maxDepth=-1] → block tree with IDs and markdown
- * - POST /blocks {"blocks":[{"type":"text","markdown":"..."}],"position":{"pageId":"<id>","position":"start|end"}}
- *   (position may also be {"siblingId":"<id>","position":"before|after"} or {"date":"today","position":"end"})
- * - PUT /blocks {"blocks":[{"id":"<blockId>","markdown":"new content"}]} → edit blocks (only given fields change)
- * - DELETE /blocks {"blockIds":["<id>"]}
- * - PUT /blocks/move {"blockIds":["<id>"],"position":{...}}
- * - GET /blocks/search?blockId=<docId>&pattern=<RE2>
- * Documents:
- * - GET /documents [?location=unsorted|trash|templates|daily_notes&folderId=]
- * - GET /documents/search?include=<terms>
- * - POST /documents {"documents":[{"title":"..."}],"destination":{"destination":"unsorted"}|{"folderId":"<id>"}}
- * - DELETE /documents {"documentIds":[...]}, PUT /documents/move {"documentIds":[...],"destination":{...}}
- * Folders: GET /folders, POST /folders {"folders":[{"name":"...","parentFolderId":"<id>"}]}, DELETE /folders, PUT /folders/move
- * Tasks:
- * - GET /tasks?scope=active|upcoming|inbox|logbook|document|all[&documentId=]
- * - POST /tasks {"tasks":[{"title":"...","location":{"type":"inbox"|"dailyNote","date":"YYYY-MM-DD"|"document","documentId":"<id>"},"scheduledDate":"YYYY-MM-DD"}]}
- * - PUT /tasks {"tasksToUpdate":[{"id":"<id>","state":"done"}]}, DELETE /tasks {"idsToDelete":[...]}
- * Collections: GET /collections, GET|POST|PUT|DELETE /collections/<id>/items, GET|PUT /collections/<id>/schema
- * Comments: POST /comments {"comments":[{"blockId":"<id>","text":"..."}]}
- * Connection info: GET /connection
- */
-export default async function (input: Input) {
-  const { apiUrl, apiKey } = getPreferenceValues<Preferences>();
-
-  if (!apiUrl) {
-    throw new Error("The Craft API is not configured. Add the Craft API URL in the extension preferences.");
-  }
-
-  const url = buildCraftApiUrl(apiUrl, input.path, input.query);
-
-  const response = await fetch(url, {
-    method: input.method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-    },
-    body: input.method === "GET" ? undefined : input.body,
-  });
-  const text = await response.text();
-
-  if (!response.ok) {
-    throw new Error(`Craft API ${response.status}: ${text}`);
-  }
-
-  return text;
+export const confirmation: Tool.Confirmation<Input> = async (i) =>
+  i.method === "GET"
+    ? undefined
+    : {
+        message: `${i.method} ${i.path} in Craft?`,
+        style: i.method === "DELETE" ? Action.Style.Destructive : Action.Style.Regular,
+        info: [
+          { name: "Space", value: (await connect(i.spaceId)).label },
+          { name: "Query", value: i.query },
+          { name: "Body", value: i.body },
+        ],
+      };
+/** Read blocks by ID, edit or move blocks, update tasks, or manage collections and folders. GET /blocks?id=... returns structured blocks. PUT /tasks accepts tasksToUpdate with id and nested taskInfo. */
+export default async function resource(i: Input) {
+  if (!/^\/(tasks|blocks|collections|documents|folders|comments|reminders|whiteboards|connection)(\/|$)/.test(i.path))
+    throw new Error("Choose a Craft resource.");
+  const s = await connect(i.spaceId);
+  return s.api.request(
+    i.method,
+    i.path,
+    Object.fromEntries(new URLSearchParams(i.query)),
+    i.body && i.method !== "GET" ? JSON.parse(i.body) : undefined,
+  );
 }

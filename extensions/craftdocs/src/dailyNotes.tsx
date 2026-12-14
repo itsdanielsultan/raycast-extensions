@@ -1,59 +1,69 @@
-import { List } from "@raycast/api";
-import * as chrono from "chrono-node";
+import { Action, ActionPanel, Icon, List, getPreferenceValues, open } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
-import { DailyNotes } from "./components/DailyNotes";
-import { CraftEnvironmentList } from "./components/CraftCommandState";
-import ListSpaceDropdown from "./components/ListSpaceDropdown";
-import { CACHE_KEYS } from "./constants";
-import useCraftCommandContext from "./hooks/useCraftCommandContext";
-import usePersistedSpaceSelection from "./hooks/usePersistedSpaceSelection";
+import { day, offset, resolveDate } from "./core/dates";
+import { Session } from "./core/spaces";
+import { Workspace } from "./ui/shared";
+import { Reader } from "./ui/documents";
+import { Capture } from "./ui/forms";
 
-// noinspection JSUnusedGlobalSymbols
-export default function dailyNotes() {
-  const command = useCraftCommandContext();
-  const [query, setQuery] = useState("");
-  const [date, setDate] = useState<Date>();
-
-  const spaces = command.config.config?.spacesForDropdown || [];
-  const primarySpaceId = command.config.config?.primarySpace?.spaceID || "";
-  const { selectedSpaceId, setSelectedSpaceId } = usePersistedSpaceSelection({
-    cacheKey: CACHE_KEYS.DAILY_NOTES_SPACE_ID,
-    validSelections: spaces.map((space) => space.id),
-    fallbackSelection: primarySpaceId,
-  });
-
-  const parseDate = (text: string) => {
-    setQuery(text);
-
-    const nextDate = chrono.parseDate(text);
-    if (!nextDate) {
-      setDate(undefined);
-      return;
-    }
-
-    setDate(nextDate);
-  };
-
-  if (command.loading) {
-    return <List isLoading={true} />;
-  }
-
-  if (!command.environment.environment || command.environment.environment.status !== "ready") {
-    return <CraftEnvironmentList environment={command.environment.environment} />;
-  }
-
+function Days({ s }: { s: Session }) {
+  const [text, set] = useState("");
+  const parsed = resolveDate(text);
+  const days = text.trim() ? (parsed ? [parsed] : []) : [0, -1, 1, -2, -3, -4, -5, -6, -7].map((n) => offset(n));
   return (
-    <List
-      isLoading={command.config.configLoading}
-      onSearchTextChange={parseDate}
-      searchBarPlaceholder="Search for dates..."
-      searchBarAccessory={
-        spaces.length > 1 ? (
-          <ListSpaceDropdown spaces={spaces} onChange={setSelectedSpaceId} value={selectedSpaceId} />
-        ) : undefined
-      }
-    >
-      <DailyNotes config={command.config.config} date={date} query={query} selectedSpaceId={selectedSpaceId} />
+    <List filtering={false} onSearchTextChange={set} searchBarPlaceholder="Today, last Monday, 2026-12-31…">
+      <List.EmptyView title="Try Another Date" description="Enter a phrase or a date in YYYY-MM-DD format." />
+      <List.Section title={s.label}>
+        {days.map((date) => {
+          const iso = day(date);
+          const label =
+            iso === day()
+              ? "Today"
+              : iso === day(offset(-1))
+                ? "Yesterday"
+                : iso === day(offset(1))
+                  ? "Tomorrow"
+                  : date.toLocaleDateString(undefined, { weekday: "long" });
+          return (
+            <List.Item
+              key={iso}
+              title={label}
+              subtitle={iso}
+              icon={Icon.Calendar}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Open in Craft"
+                    icon={Icon.ArrowRight}
+                    onAction={async () => {
+                      try {
+                        await open(
+                          "craftdocs://openByQuery?" + new URLSearchParams({ query: iso, spaceId: s.space.id }),
+                          getPreferenceValues<Preferences>().application,
+                        );
+                      } catch {
+                        await showFailureToast(new Error("Check your Craft installation."), {
+                          title: "Could Not Open Note",
+                        });
+                      }
+                    }}
+                  />
+                  <Action.Push
+                    title="Read Daily Note"
+                    icon={Icon.Book}
+                    target={<Reader s={s} target={{ date: iso }} />}
+                  />
+                  <Action.Push title="Add to Daily Note" icon={Icon.Plus} target={<Capture s={s} date={date} />} />
+                </ActionPanel>
+              }
+            />
+          );
+        })}
+      </List.Section>
     </List>
   );
+}
+export default function DailyNotes() {
+  return <Workspace>{(s) => <Days s={s} />}</Workspace>;
 }

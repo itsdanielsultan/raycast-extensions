@@ -1,30 +1,21 @@
-import { open, Tool } from "@raycast/api";
-import { buildCreateDocumentUrl, loadCraftSnapshot, resolveSpaceId, describeTargetSpace } from "../lib/aiTools";
-
+import { Tool } from "@raycast/api";
+import { connect } from "../core/spaces";
 type Input = {
-  /** Title of the new document. */
+  /** Title for an unsorted document. */
   title: string;
-  /** Optional markdown body of the new document. */
+  /** Optional Markdown body. */
   content?: string;
-  /** Space ID to create the document in. Omit for the primary space. */
+  /** Craft Space ID. Defaults to the active Space. */
   spaceId?: string;
 };
-
-export const confirmation: Tool.Confirmation<Input> = async (input) => ({
-  message: "Create this document in Craft?",
+export const confirmation: Tool.Confirmation<Input> = async (i) => ({
+  message: "Create a Craft document?",
   info: [
-    { name: "Title", value: input.title },
-    { name: "Content", value: input.content },
-    { name: "Space", value: await describeTargetSpace(input.spaceId) },
+    { name: "Space", value: (await connect(i.spaceId)).label },
+    { name: "Title", value: i.title },
+    { name: "Content", value: i.content },
   ],
 });
-
-/** Create a new document in Craft and open it. */
-export default async function (input: Input) {
-  const { config } = await loadCraftSnapshot();
-  const spaceId = resolveSpaceId(config, input.spaceId);
-
-  await open(buildCreateDocumentUrl(spaceId, input.title, input.content));
-
-  return `Created "${input.title}" in ${config.getSpaceDisplayName(spaceId)}.`;
+export default async function create(i: Input) {
+  return (await connect(i.spaceId)).api.create(i.title, i.content);
 }

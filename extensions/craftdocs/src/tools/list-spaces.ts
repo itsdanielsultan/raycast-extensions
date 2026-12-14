@@ -1,14 +1,14 @@
-import { loadCraftSnapshot } from "../lib/aiTools";
-
-/** List the user's Craft spaces. Use the returned spaceId with other Craft tools. */
-export default async function () {
-  const { config } = await loadCraftSnapshot();
-
-  return config.spaces.map((space) => ({
-    spaceId: space.spaceID,
-    name: config.getSpaceDisplayName(space.spaceID),
-    customName: space.customName,
-    primary: space.primary,
-    enabled: space.isEnabled,
-  }));
+import { connections } from "../core/spaces";
+/** List configured Craft Spaces and their status without credentials. */
+export default async function list() {
+  const { sessions, active, errors } = await connections();
+  return {
+    spaces: sessions.map((s) => ({
+      spaceId: s.space.id,
+      name: s.label,
+      enabled: s.enabled,
+      primary: s.space.id === active,
+    })),
+    errors,
+  };
 }

@@ -1,49 +1,22 @@
 import { Tool } from "@raycast/api";
-import { toggleSpaceEnabled, updateSpaceCustomName } from "../Config";
-import { loadCraftSnapshot } from "../lib/aiTools";
-import { canToggleSpaceEnabled } from "../lib/manageSpaces";
-
+import { changeSpace } from "../core/spaces";
 type Input = {
-  /** ID of the space to change (from list-spaces). */
+  /** Space ID from list-spaces. */
   spaceId: string;
-  /** New display name for the space. Use an empty string to clear the custom name. Omit to keep it. */
+  /** Display name in Raycast only. Empty restores the Craft name. */
   name?: string;
-  /** Whether the space is enabled in this extension. Omit to keep it. */
+  /** Enable or disable this connection in Raycast. */
   enabled?: boolean;
 };
-
-export const confirmation: Tool.Confirmation<Input> = async (input) => ({
-  message: "Update this Craft space?",
+export const confirmation: Tool.Confirmation<Input> = async (i) => ({
+  message: "Update this Space in Raycast?",
   info: [
-    { name: "Space", value: input.spaceId },
-    { name: "Name", value: input.name },
-    { name: "Enabled", value: input.enabled === undefined ? undefined : String(input.enabled) },
+    { name: "Space", value: i.spaceId },
+    { name: "Display Name", value: i.name },
+    { name: "Enabled", value: i.enabled?.toString() },
   ],
 });
-
-/** Rename a Craft space or enable/disable it in this extension. The primary space cannot be disabled. */
-export default async function (input: Input) {
-  let { snapshot } = await loadCraftSnapshot();
-  const space = snapshot.spaces.find((entry) => entry.spaceID === input.spaceId);
-
-  if (!space) {
-    throw new Error(`Unknown Craft space "${input.spaceId}". Use list-spaces to get valid space IDs.`);
-  }
-
-  const shouldToggle = input.enabled !== undefined && input.enabled !== space.isEnabled;
-
-  // Validate before saving anything so a rejected toggle doesn't leave a half-applied rename.
-  if (shouldToggle && !canToggleSpaceEnabled({ space, currentlyEnabled: space.isEnabled })) {
-    throw new Error("The primary space cannot be disabled.");
-  }
-
-  if (input.name !== undefined) {
-    snapshot = updateSpaceCustomName(snapshot, space.spaceID, input.name.trim() || null);
-  }
-
-  if (shouldToggle) {
-    snapshot = toggleSpaceEnabled(snapshot, space.spaceID);
-  }
-
+export default async function update(i: Input) {
+  await changeSpace(i.spaceId, { enabled: i.enabled, name: i.name });
   return "Space updated.";
 }

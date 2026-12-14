@@ -1,25 +1,30 @@
-import { buildOpenBlockUrl, withCraftDatabases } from "../lib/aiTools";
-import { filterDatabasesBySpaceId, searchBlocksAcrossDatabases } from "../lib/search";
-
+import { connections } from "../core/spaces";
+import { link } from "../core/api";
 type Input = {
-  /** Words to search for in Craft blocks and documents. Leave empty to get top blocks. */
+  /** Search text, or empty for recent documents. */
   query: string;
-  /** Optional space ID to search in. Omit to search all enabled spaces. */
+  /** Space ID or omit to search all enabled Spaces. */
   spaceId?: string;
 };
-
-/** Search the user's Craft documents and blocks. Returns matching content, its document, IDs and a link to open it. */
-export default async function (input: Input) {
-  return withCraftDatabases(({ config, databases }) =>
-    searchBlocksAcrossDatabases(filterDatabasesBySpaceId(databases, input.spaceId), input.query).map((block) => ({
-      content: block.content,
-      type: block.entityType,
-      blockId: block.id,
-      documentId: block.documentID || block.id,
-      document: block.documentName || block.content,
-      spaceId: block.spaceID,
-      space: config.getSpaceDisplayName(block.spaceID),
-      url: buildOpenBlockUrl(block.id, block.spaceID),
-    })),
-  );
+export default async function search(i: Input) {
+  const { sessions } = await connections();
+  const enabled = sessions.filter((s) => s.enabled && (!i.spaceId || s.space.id === i.spaceId));
+  if (!enabled.length) throw new Error("Check your connections in Manage Spaces.");
+  return (
+    await Promise.all(
+      enabled.map(async (s) => {
+        const hits = i.query.trim()
+          ? await s.api.search(i.query)
+          : (await s.api.recent()).slice(0, 20).map((d) => ({ documentId: d.id, markdown: d.title, blockIds: [d.id] }));
+        return hits.map((h) => ({
+          spaceId: s.space.id,
+          space: s.label,
+          documentId: h.documentId,
+          content: h.markdown,
+          blockIds: h.blockIds,
+          url: link(s.space.id, h.documentId),
+        }));
+      }),
+    )
+  ).flat();
 }

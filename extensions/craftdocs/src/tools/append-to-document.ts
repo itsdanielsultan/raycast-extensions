@@ -1,35 +1,28 @@
-import { open, Tool } from "@raycast/api";
-import { buildCreateBlockUrl, loadCraftSnapshot, resolveSpaceId, describeTargetSpace } from "../lib/aiTools";
-
+import { Tool } from "@raycast/api";
+import { connect } from "../core/spaces";
 type Input = {
-  /** ID of the document to write to (documentId from search-blocks). */
+  /** Document ID returned by search-blocks. */
   documentId: string;
-  /** Space ID the document lives in (spaceId from search-blocks). Omit for the primary space. */
-  spaceId?: string;
-  /** Markdown content to add. */
+  /** Markdown to insert. */
   content: string;
-  /** Where to add the content. Defaults to the end. */
+  /** Where to insert the content. */
   position?: "beginning" | "end";
+  /** Craft Space ID. Defaults to the active Space. */
+  spaceId?: string;
 };
-
-export const confirmation: Tool.Confirmation<Input> = async (input) => ({
-  message: "Add this content to the Craft document?",
+export const confirmation: Tool.Confirmation<Input> = async (i) => ({
+  message: "Add content to a Craft document?",
   info: [
-    { name: "Document", value: input.documentId },
-    { name: "Space", value: await describeTargetSpace(input.spaceId) },
-    { name: "Content", value: input.content },
-    { name: "Position", value: input.position ?? "end" },
+    { name: "Space", value: (await connect(i.spaceId)).label },
+    { name: "Document", value: i.documentId },
+    { name: "Content", value: i.content },
+    { name: "Position", value: i.position || "end" },
   ],
 });
-
-/** Add content to an existing Craft document. */
-export default async function (input: Input) {
-  const { config } = await loadCraftSnapshot();
-  const spaceId = resolveSpaceId(config, input.spaceId);
-
-  await open(
-    buildCreateBlockUrl({ parentBlockId: input.documentId, spaceId, content: input.content, position: input.position }),
+export default async function append(i: Input) {
+  return (await connect(i.spaceId)).api.append(
+    { pageId: i.documentId },
+    i.content,
+    i.position === "beginning" ? "start" : "end",
   );
-
-  return "Content added to the document.";
 }

@@ -1,5 +1,12 @@
 # Craftdocs Changelog
 
+## [Connected Spaces, Documents and Tasks] - {PR_MERGE_DATE}
+
+- Connect up to three Craft Spaces. This version requires a Craft API connection and replaces offline local search and automatic Space discovery. Reconnect Spaces and set local display names again in Manage Spaces.
+- See today's note and tasks in Today. Add tasks, edit dates, complete work and reopen tasks.
+- Browse folders, pin documents, read ordered Markdown and capture notes for any date.
+- Use Raycast AI to list and create tasks. Daily Note capture can now leave your clipboard unchanged.
+
 ## [AI Extension] - 2026-10-07
 
 - Added AI tools: list and manage spaces, search blocks, read documents and Daily Notes, create documents, and add content to any document or Daily Note.
